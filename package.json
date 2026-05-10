@@ -1,0 +1,36 @@
+{
+  "name": "pi-sessionizer",
+  "version": "0.1.0",
+  "description": "Pi extensions plus a tmux sessionizer plugin for jumping between active pi panes.",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "tmux",
+    "tmux-plugin",
+    "sessionizer"
+  ],
+  "homepage": "https://github.com/joshchart/pi-sessionizer#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joshchart/pi-sessionizer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/joshchart/pi-sessionizer/issues"
+  },
+  "files": [
+    "pi/",
+    "tmux/",
+    "pi-sessionizer.tmux",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "pi": {
+    "extensions": [
+      "./pi/extensions/agent-state/index.ts",
+      "./pi/extensions/auto-rename/index.ts"
+    ]
+  }
+}
