@@ -10,6 +10,8 @@ jump_target_option='@pi_agent_jump_target_pane'
 suppress_visit_until_option='@pi_agent_suppress_visit_until_ms'
 pi_tty_cache=''
 pi_tty_cache_loaded=0
+runtime_context_loaded=0
+current_pane_cache=''
 popup_width_cache=''
 color_status_mode=${AGENT_SESSIONIZER_COLOR:-0}
 
@@ -20,27 +22,35 @@ trim() {
   printf '%s' "$value"
 }
 
-popup_width() {
-  local width
+load_runtime_context() {
+  local tmux_separator context popup_width_value client_width_value pane_width_value width
 
-  if [[ -n $popup_width_cache ]]; then
-    printf '%s' "$popup_width_cache"
+  if (( runtime_context_loaded == 1 )); then
     return
   fi
 
-  width=$(tmux display-message -p '#{popup_width}' 2>/dev/null || true)
+  tmux_separator=$'\x1f'
+  context=$(tmux display-message -p "#{pane_id}${tmux_separator}#{popup_width}${tmux_separator}#{client_width}${tmux_separator}#{pane_width}" 2>/dev/null || true)
+  IFS="$tmux_separator" read -r current_pane_cache popup_width_value client_width_value pane_width_value <<< "$context"
+
+  width=$popup_width_value
   if [[ -z $width || ! $width =~ ^[0-9]+$ ]]; then
-    width=$(tmux display-message -p '#{client_width}' 2>/dev/null || true)
+    width=$client_width_value
   fi
   if [[ -z $width || ! $width =~ ^[0-9]+$ ]]; then
-    width=$(tmux display-message -p '#{pane_width}' 2>/dev/null || true)
+    width=$pane_width_value
   fi
   if [[ -z $width || ! $width =~ ^[0-9]+$ ]]; then
     width=${COLUMNS:-80}
   fi
 
   popup_width_cache=$width
-  printf '%s' "$width"
+  runtime_context_loaded=1
+}
+
+popup_width() {
+  load_runtime_context
+  printf '%s' "$popup_width_cache"
 }
 
 tmux_pane_option() {
@@ -80,7 +90,8 @@ set_tmux_global_option() {
 }
 
 current_pane_id() {
-  tmux display-message -p '#{pane_id}' 2>/dev/null || true
+  load_runtime_context
+  printf '%s' "$current_pane_cache"
 }
 
 refresh_pi_tty_cache() {
@@ -108,20 +119,18 @@ tty_has_pi() {
 }
 
 current_time_ms() {
+  local sec frac
+
+  if [[ -n ${EPOCHREALTIME-} ]]; then
+    IFS=. read -r sec frac <<< "$EPOCHREALTIME"
+    frac=${frac:-0}
+    frac=${frac}000
+    printf '%s%03d\n' "$sec" "$((10#${frac:0:3}))"
+    return
+  fi
+
   python3 -c 'import time; print(int(time.time() * 1000))' 2>/dev/null || printf '0\n'
 }
-
-# current_time_ms() {
-#   local sec frac
-#   if [[ -n ${EPOCHREALTIME-} ]]; then
-#     IFS=. read -r sec frac <<< "$EPOCHREALTIME"
-#     printf '%s%03d\n' "$sec" "$((10#${frac:0:3}))"
-#   elif command -v python3 >/dev/null 2>&1; then
-#     python3 -c 'import time; print(int(time.time() * 1000))'
-#   else
-#     printf '0\n'
-#   fi
-# }
 
 current_visit_tick() {
   local now previous
@@ -470,8 +479,9 @@ run_picker() {
 
   preview_cmd='tmux capture-pane -ep -t {4} 2>/dev/null || printf "Pane %s is no longer available.\n" {4}'
 
-  selection=$(printf '%s\n' "$data" | \
-    env -u FZF_DEFAULT_OPTS -u FZF_DEFAULT_OPTS_FILE -u FZF_DEFAULT_COMMAND fzf \
+  selection=$(
+    unset FZF_DEFAULT_OPTS FZF_DEFAULT_OPTS_FILE FZF_DEFAULT_COMMAND
+    fzf \
       --ansi \
       --delimiter=$'\t' \
       --tabstop=1 \
@@ -482,7 +492,9 @@ run_picker() {
       --prompt='Pi > ' \
       --header=$'session:window.pane   status    title' \
       --cycle \
-      --bind='esc:abort') || true
+      --bind='esc:abort' \
+      <<< "$data"
+  ) || true
 
   [[ -n $selection ]] || exit 0
   jump_to_selection "$selection"
