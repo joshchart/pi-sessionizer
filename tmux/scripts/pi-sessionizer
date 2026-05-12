@@ -388,9 +388,8 @@ list_pi_panes() {
   current_pane=$(current_pane_id)
 
   while IFS="$tmux_separator" read -r session_name window_index pane_index pane_id pane_tty pane_command window_activity pane_active pane_last pane_title agent_marker metadata_state completion_id seen_completion_id last_visited; do
-    [[ $pane_command == node ]] || continue
-
     if [[ $agent_marker != 1 ]]; then
+      [[ $pane_command == node ]] || continue
       short_tty=${pane_tty#/dev/}
       ensure_pi_tty_cache
       if ! tty_has_pi "$short_tty"; then
