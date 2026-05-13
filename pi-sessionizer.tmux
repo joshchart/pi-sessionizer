@@ -66,6 +66,28 @@ build_hook_command() {
   printf '; else tmux set-hook -gu %s >/dev/null 2>&1 || true; fi"' "$hook_quoted"
 }
 
+build_binding_command() {
+  local key=$1
+  local popup_width=$2
+  local popup_height=$3
+  local script_path=$4
+  local script_quoted key_quoted popup_width_quoted popup_height_quoted bound_key_option_quoted
+
+  script_quoted=$(shell_quote "$script_path")
+  key_quoted=$(shell_quote "$key")
+  popup_width_quoted=$(shell_quote "$popup_width")
+  popup_height_quoted=$(shell_quote "$popup_height")
+  bound_key_option_quoted=$(shell_quote "$BOUND_KEY_OPTION")
+
+  printf 'if [ -x %s ]; then tmux display-popup -w %s -h %s -E %s; else tmux unbind-key %s >/dev/null 2>&1 || true; tmux set-option -gu %s >/dev/null 2>&1 || true; fi' \
+    "$script_quoted" \
+    "$popup_width_quoted" \
+    "$popup_height_quoted" \
+    "$script_quoted" \
+    "$key_quoted" \
+    "$bound_key_option_quoted"
+}
+
 set_plugin_defaults() {
   tmux set-option -goq "$KEY_OPTION" 'C-k'
   tmux set-option -goq "$ENABLE_BINDING_OPTION" 'on'
@@ -90,7 +112,7 @@ bind_picker_key() {
   fi
 
   if is_enabled "$enabled"; then
-    tmux bind-key "$key" display-popup -w "$popup_width" -h "$popup_height" -E "$script_path"
+    tmux bind-key "$key" run-shell -b "$(build_binding_command "$key" "$popup_width" "$popup_height" "$script_path")"
     tmux set-option -gq "$BOUND_KEY_OPTION" "$key"
     return 0
   fi
