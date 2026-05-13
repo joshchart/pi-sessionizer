@@ -103,22 +103,6 @@ If you use `~/.tmux.conf`, reload that file instead.
 
 ## Uninstall
 
-### pi package
-
-If you installed from git:
-
-```bash
-pi remove git:github.com/joshchart/pi-sessionizer
-```
-
-If you installed from a local checkout:
-
-```bash
-pi remove /absolute/path/to/pi-sessionizer
-```
-
-### pi-managed tmux integration
-
 Remove this line from `tmux.conf`:
 
 ```tmux
@@ -131,7 +115,13 @@ Then run:
 pi remove git:github.com/joshchart/pi-sessionizer
 ```
 
-and reload tmux.
+or
+
+```bash
+pi remove /absolute/path/to/pi-sessionizer
+```
+
+if you installed from a local checkout, and reload tmux.
 
 ### Manual local checkout
 

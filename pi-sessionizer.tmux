@@ -42,6 +42,30 @@ is_enabled() {
   esac
 }
 
+shell_quote() {
+  local value=$1
+
+  printf "'%s'" "${value//\'/\'\\\'\'}"
+}
+
+build_hook_command() {
+  local hook_name=$1
+  local index=$2
+  local script_path=$3
+  shift 3
+
+  local script_quoted hook_quoted arg
+
+  script_quoted=$(shell_quote "$script_path")
+  hook_quoted=$(shell_quote "${hook_name}[${index}]")
+
+  printf 'run-shell -b "if [ -x %s ]; then %s' "$script_quoted" "$script_quoted"
+  for arg in "$@"; do
+    printf ' %s' "$(shell_quote "$arg")"
+  done
+  printf '; else tmux set-hook -gu %s >/dev/null 2>&1 || true; fi"' "$hook_quoted"
+}
+
 set_plugin_defaults() {
   tmux set-option -goq "$KEY_OPTION" 'C-k'
   tmux set-option -goq "$ENABLE_BINDING_OPTION" 'on'
@@ -99,10 +123,10 @@ configure_hooks() {
   script_path="$(get_tmux_option "$SCRIPT_OPTION" "$DEFAULT_SCRIPT_PATH")"
 
   if is_enabled "$enabled"; then
-    set_hook_at 'after-select-pane' "$AFTER_SELECT_PANE_INDEX" "run-shell -b \"${script_path} --mark-seen-current-no-visit\""
-    set_hook_at 'after-select-window' "$AFTER_SELECT_WINDOW_INDEX" "run-shell -b \"${script_path} --mark-seen-current-no-visit\""
-    set_hook_at 'client-attached' "$CLIENT_ATTACHED_INDEX" "run-shell -b \"${script_path} --mark-seen-current-no-visit\""
-    set_hook_at 'pane-focus-out' "$PANE_FOCUS_OUT_INDEX" "run-shell -b \"${script_path} --mark-seen #{hook_pane}\""
+    set_hook_at 'after-select-pane' "$AFTER_SELECT_PANE_INDEX" "$(build_hook_command 'after-select-pane' "$AFTER_SELECT_PANE_INDEX" "$script_path" '--mark-seen-current-no-visit')"
+    set_hook_at 'after-select-window' "$AFTER_SELECT_WINDOW_INDEX" "$(build_hook_command 'after-select-window' "$AFTER_SELECT_WINDOW_INDEX" "$script_path" '--mark-seen-current-no-visit')"
+    set_hook_at 'client-attached' "$CLIENT_ATTACHED_INDEX" "$(build_hook_command 'client-attached' "$CLIENT_ATTACHED_INDEX" "$script_path" '--mark-seen-current-no-visit')"
+    set_hook_at 'pane-focus-out' "$PANE_FOCUS_OUT_INDEX" "$(build_hook_command 'pane-focus-out' "$PANE_FOCUS_OUT_INDEX" "$script_path" '--mark-seen' '#{hook_pane}')"
     return 0
   fi
 
