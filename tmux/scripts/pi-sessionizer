@@ -93,8 +93,11 @@ current_pane_id() {
 current_visit_tick() {
   local now previous
 
-  now=$(date +%s)
-  if [[ -z ${now:-} || ! $now =~ ^[0-9]+$ ]]; then
+  now=${EPOCHSECONDS-}
+  if [[ -z $now || ! $now =~ ^[0-9]+$ ]]; then
+    now=$(date +%s)
+  fi
+  if [[ -z $now || ! $now =~ ^[0-9]+$ ]]; then
     now=0
   fi
 
@@ -272,17 +275,6 @@ format_status_and_title() {
   truncate_text_into formatted_title "$title" "$title_width"
 }
 
-preview_pane() {
-  local pane_id=$1
-
-  if ! tmux display-message -p -t "$pane_id" '#{pane_id}' >/dev/null 2>&1; then
-    printf 'Pane %s is no longer available.\n' "$pane_id"
-    return
-  fi
-
-  tmux capture-pane -ep -t "$pane_id" 2>/dev/null || printf 'Unable to capture pane %s.\n' "$pane_id"
-}
-
 list_pi_panes() {
   local pane_title location agent_marker metadata_state completion_id seen_completion_id last_visited state max_location_width current_pane is_current sorted_rows width
   local row tmux_separator
@@ -293,7 +285,7 @@ list_pi_panes() {
   max_location_width=0
   current_pane=$(current_pane_id)
 
-  while IFS="$tmux_separator" read -r session_name window_index pane_index pane_id pane_tty pane_command window_activity pane_active pane_last pane_title agent_marker metadata_state completion_id seen_completion_id last_visited; do
+  while IFS="$tmux_separator" read -r session_name window_index pane_index pane_id window_activity pane_active pane_last pane_title agent_marker metadata_state completion_id seen_completion_id last_visited; do
     [[ $agent_marker == 1 ]] || continue
 
     pane_title=${pane_title//$'\t'/ }
@@ -313,7 +305,7 @@ list_pi_panes() {
     fi
     rows+=("${is_current:-0}"$'\t'"${last_visited:-0}"$'\t'"${window_activity:-0}"$'\t'"${pane_active:-0}"$'\t'"${pane_last:-0}"$'\t'"$pane_id"$'\t'"$session_name"$'\t'"$window_index"$'\t'"$pane_index"$'\t'"$location"$'\t'"$state"$'\t'"$pane_title")
   done < <(
-    tmux list-panes -a -F "#{session_name}${tmux_separator}#{window_index}${tmux_separator}#{pane_index}${tmux_separator}#{pane_id}${tmux_separator}#{pane_tty}${tmux_separator}#{pane_current_command}${tmux_separator}#{window_activity}${tmux_separator}#{pane_active}${tmux_separator}#{pane_last}${tmux_separator}#{pane_title}${tmux_separator}#{@pi_agent}${tmux_separator}#{@pi_agent_state}${tmux_separator}#{@pi_agent_completion_id}${tmux_separator}#{@pi_agent_seen_completion_id}${tmux_separator}#{@pi_agent_last_visited}"
+    tmux list-panes -a -F "#{session_name}${tmux_separator}#{window_index}${tmux_separator}#{pane_index}${tmux_separator}#{pane_id}${tmux_separator}#{window_activity}${tmux_separator}#{pane_active}${tmux_separator}#{pane_last}${tmux_separator}#{pane_title}${tmux_separator}#{@pi_agent}${tmux_separator}#{@pi_agent_state}${tmux_separator}#{@pi_agent_completion_id}${tmux_separator}#{@pi_agent_seen_completion_id}${tmux_separator}#{@pi_agent_last_visited}"
   )
 
   (( ${#rows[@]} == 0 )) && return 0
@@ -402,9 +394,6 @@ case "${1:-}" in
   --list)
     list_pi_panes
     ;;
-  --preview)
-    preview_pane "$2"
-    ;;
   --mark-seen-current-no-visit)
     mark_current_pane_seen_without_visit
     ;;
@@ -421,7 +410,7 @@ case "${1:-}" in
     run_picker
     ;;
   *)
-    printf 'Usage: %s [--list | --preview <pane-id> | --mark-seen-current-no-visit | --mark-seen <pane-id> | --mark-seen-no-visit <pane-id> | --apply-jump <pane-id> <session-name> <window-index>]\n' "$0" >&2
+    printf 'Usage: %s [--list | --mark-seen-current-no-visit | --mark-seen <pane-id> | --mark-seen-no-visit <pane-id> | --apply-jump <pane-id> <session-name> <window-index>]\n' "$0" >&2
     exit 1
     ;;
 esac
