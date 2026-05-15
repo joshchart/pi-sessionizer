@@ -170,10 +170,9 @@ raw_state_for_pane() {
 }
 
 effective_state_for_pane() {
-  local pane_id=$1
-  local metadata_state=$2
-  local completion_id=$3
-  local seen_completion_id=$4
+  local metadata_state=$1
+  local completion_id=$2
+  local seen_completion_id=$3
   local raw_state
 
   raw_state=$(raw_state_for_pane "$metadata_state")
@@ -297,7 +296,7 @@ list_pi_panes() {
       max_location_width=${#location}
     fi
 
-    state=$(effective_state_for_pane "$pane_id" "$metadata_state" "$completion_id" "$seen_completion_id")
+    state=$(effective_state_for_pane "$metadata_state" "$completion_id" "$seen_completion_id")
     if [[ $pane_id == "$current_pane" ]]; then
       is_current=1
     else
