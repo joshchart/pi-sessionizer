@@ -150,15 +150,13 @@ async function initializeCurrentPaneState(pi: ExtensionAPI): Promise<void> {
 		return;
 	}
 
-	await setPaneOption(pi, paneId, AGENT_OPTION, "1");
-	await seedPaneVisitIfVisible(pi, paneId);
-
 	const existingState = await getPaneOption(pi, paneId, STATE_OPTION);
-	if (existingState === "working" || existingState === "blocked" || existingState === "idle" || existingState === "unknown") {
-		return;
+	if (existingState !== "working" && existingState !== "blocked" && existingState !== "idle" && existingState !== "unknown") {
+		await setPaneOption(pi, paneId, STATE_OPTION, "idle");
 	}
 
-	await setPaneOption(pi, paneId, STATE_OPTION, "idle");
+	await seedPaneVisitIfVisible(pi, paneId);
+	await setPaneOption(pi, paneId, AGENT_OPTION, "1");
 }
 
 async function updatePaneState(pi: ExtensionAPI, rawState: RawState, recordCompletion: boolean): Promise<void> {
@@ -167,8 +165,8 @@ async function updatePaneState(pi: ExtensionAPI, rawState: RawState, recordCompl
 		return;
 	}
 
-	await setPaneOption(pi, paneId, AGENT_OPTION, "1");
 	await setPaneOption(pi, paneId, STATE_OPTION, rawState);
+	await setPaneOption(pi, paneId, AGENT_OPTION, "1");
 
 	if (!recordCompletion || rawState !== "idle") {
 		return;
@@ -199,13 +197,11 @@ export default function (pi: ExtensionAPI) {
 	let pendingInputAt = 0;
 	let activeRunHasUserInput = false;
 
-	void initializeCurrentPaneState(pi);
-
 	pi.on("session_start", async (_event, _ctx) => {
 		pendingInputSource = null;
 		pendingInputAt = 0;
 		activeRunHasUserInput = false;
-		await updatePaneState(pi, "idle", false);
+		await initializeCurrentPaneState(pi);
 	});
 
 	pi.on("input", async (event, _ctx) => {
